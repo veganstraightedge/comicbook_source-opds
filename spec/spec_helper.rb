@@ -2,6 +2,7 @@ require 'comicbook_source/opds'
 require 'fileutils'
 require 'tmpdir'
 require 'webmock/rspec'
+require_relative 'support/fixture_catalog'
 
 # Paths in spec/fixtures
 module FixtureHelpers
@@ -15,6 +16,13 @@ end
 
 RSpec.configure do |config|
   config.include FixtureHelpers
+
+  # Every request is answered by the fixture catalog; none reaches the network
+  config.before do
+    catalog = FixtureCatalog.new fixtures_directory: File.join(__dir__, 'fixtures')
+
+    stub_request(:any, /.*/).to_return { catalog.answer it }
+  end
 
   # Enable flags like --only-failures and --next-failure
   config.example_status_persistence_file_path = '.rspec_status'
