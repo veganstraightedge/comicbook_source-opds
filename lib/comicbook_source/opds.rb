@@ -4,6 +4,9 @@ require 'opds/feed'
 require 'uri'
 require_relative 'opds/download_format'
 require_relative 'opds/acquisition'
+require_relative 'opds/client'
+require_relative 'opds/errors'
+require_relative 'opds/feed_listing'
 require_relative 'opds/version'
 
 module ComicBookSource
@@ -42,8 +45,66 @@ module ComicBookSource
     # A username and a password, which a public catalog doesn't need, so both may be left blank
     def credentials = Credentials.new(kind: :username_and_password)
 
+    # One page of the feed the group links to, or of the catalog's root feed when group is nil, as a
+    # Listing.
+    #
+    # A feed's navigation links are its groups, with their absolute URLs as their IDs. A cursor is the
+    # URL of a feed's next page, which is fetched instead.
+    #
+    # Raises GroupNotFoundError for a group whose ID isn't a web URL, or whose feed isn't found,
+    # InvalidCursorError for such a cursor, and HTTPStatusError when the catalog answers with another
+    # failure.
+    def browse group = nil, cursor: nil
+      return page_at cursor if cursor
+
+      url = feed_url_for group
+
+      listing_at url
+    rescue HTTPStatusError => e
+      raise GroupNotFoundError, group.id if group && e.status == 404
+
+      raise
+    end
+
     private
 
     attr_reader :password
+
+    def client = Client.new(catalog_url:, user_agent:)
+
+    # The feed at url as a Listing
+    def listing_at url
+      feed, feed_url = client.feed url
+
+      FeedListing.new(feed:, url: feed_url).listing
+    end
+
+    # The page at cursor: the URL of a feed's next page, as a listing gave it out
+    def page_at cursor
+      raise InvalidCursorError, cursor unless web_url? cursor
+
+      listing_at cursor
+    rescue HTTPStatusError => e
+      raise InvalidCursorError, cursor if e.status == 404
+
+      raise
+    end
+
+    # The feed the group links to, or the catalog's root feed when group is nil
+    def feed_url_for group
+      return catalog_url if group.nil?
+      raise GroupNotFoundError, group.id unless web_url? group.id
+
+      group.id
+    end
+
+    # Whether id is an absolute http or https URL
+    def web_url? id
+      uri = Addressable::URI.parse id.to_s
+
+      %w[http https].include?(uri.scheme&.downcase) && !uri.host.to_s.empty?
+    rescue Addressable::URI::InvalidURIError
+      false
+    end
   end
 end
