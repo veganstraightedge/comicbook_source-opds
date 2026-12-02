@@ -4,6 +4,7 @@ require 'opds/feed'
 require 'uri'
 require_relative 'opds/download_format'
 require_relative 'opds/acquisition'
+require_relative 'opds/catalog_server'
 require_relative 'opds/client'
 require_relative 'opds/errors'
 require_relative 'opds/feed_listing'
@@ -70,7 +71,7 @@ module ComicBookSource
 
     attr_reader :password
 
-    def client = Client.new(catalog_url:, user_agent:)
+    def client = Client.new(catalog_url:, password:, user_agent:, username:)
 
     # The feed at url as a Listing
     def listing_at url
