@@ -3,6 +3,8 @@ require 'comicbook_source'
 require 'opds/feed'
 require 'uri'
 require_relative 'opds/download_format'
+require_relative 'opds/download_name'
+require_relative 'opds/file_download'
 require_relative 'opds/acquisition'
 require_relative 'opds/catalog_search'
 require_relative 'opds/catalog_server'
@@ -85,6 +87,36 @@ module ComicBookSource
       return Listing.new if url.nil?
 
       listing_at url
+    end
+
+    # Downloads the item's file from its ID's URL into the folder to, making it when it isn't there, a
+    # chunk at a time, and returns the downloaded file's path.
+    #
+    # The file is named for the last part of its URL when that ends in a comic book format's extension,
+    # such as "Saga 1.cbz", or else for the item's title and format, the format read from the response's
+    # media type when the item has none. Yields a DownloadProgress before the first chunk and after each
+    # one. When the block raises, the download stops, its partial file is removed, and the error is
+    # raised.
+    #
+    # Raises ItemNotFoundError for an item whose ID isn't a web URL, or whose file isn't found, and
+    # DestinationExistsError rather than replace a file.
+    def download(item, to:, &)
+      raise ItemNotFoundError, item.id unless web_url? item.id
+
+      client.fetch item.id do |response, url|
+        format      = item.format || DownloadFormat.for_media_type(response['Content-Type'])
+        name        = DownloadName.new(format:, title: item.title, url:).name
+        destination = File.join to, name
+        total_bytes = response['Content-Length']&.to_i
+
+        FileUtils.mkdir_p to
+        FileDownload.new(chunk_size:, destination:, total_bytes:).write(response, &)
+        destination
+      end
+    rescue HTTPStatusError => e
+      raise ItemNotFoundError, item.id if e.status == 404
+
+      raise
     end
 
     private
