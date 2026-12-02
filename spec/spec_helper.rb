@@ -1,10 +1,23 @@
-# frozen_string_literal: true
+require 'comicbook_source/opds'
+require 'fileutils'
+require 'tmpdir'
+require 'webmock/rspec'
 
-require "comicbook_source/opds"
+# Paths in spec/fixtures
+module FixtureHelpers
+  def fixture_path name
+    path = File.join __dir__, 'fixtures', name
+    return path if File.exist? path
+
+    raise "Fixture not found: #{name}"
+  end
+end
 
 RSpec.configure do |config|
+  config.include FixtureHelpers
+
   # Enable flags like --only-failures and --next-failure
-  config.example_status_persistence_file_path = ".rspec_status"
+  config.example_status_persistence_file_path = '.rspec_status'
 
   # Disable RSpec exposing methods globally on `Module` and `main`
   config.disable_monkey_patching!
