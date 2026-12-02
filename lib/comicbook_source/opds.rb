@@ -4,6 +4,7 @@ require 'opds/feed'
 require 'uri'
 require_relative 'opds/download_format'
 require_relative 'opds/acquisition'
+require_relative 'opds/catalog_search'
 require_relative 'opds/catalog_server'
 require_relative 'opds/client'
 require_relative 'opds/errors'
@@ -65,6 +66,25 @@ module ComicBookSource
       raise GroupNotFoundError, group.id if group && e.status == 404
 
       raise
+    end
+
+    # One page of the catalog's results for query, as a Listing.
+    #
+    # They're found with the root feed's search link: an OPDS 2.0 template, or an OPDS 1.2 OpenSearch
+    # description. A cursor is the URL of the results' next page, which is fetched instead. A blank
+    # query, or a catalog without a search link, finds nothing. Raises InvalidCursorError for a cursor
+    # that isn't a web URL, or whose page isn't found.
+    def search query, cursor: nil
+      return page_at cursor if cursor
+
+      terms = query.strip
+      return Listing.new if terms.empty?
+
+      feed, feed_url = client.feed catalog_url
+      url = CatalogSearch.new(client:).url_for(terms, feed:, feed_url:)
+      return Listing.new if url.nil?
+
+      listing_at url
     end
 
     private
