@@ -1,6 +1,7 @@
 require 'comicbook_source'
 require 'opds/feed'
 require 'uri'
+require_relative 'opds/download_format'
 require_relative 'opds/version'
 
 module ComicBookSource
